@@ -20,6 +20,11 @@ const PHOTOS = {
 };
 
 const LANGS = ["en", "es", "uk", "pl"];
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+};
+const careState = () => { try { return JSON.parse(store.get("care") || "{}"); } catch (e) { return {}; } };
 const TABS = [
   ["home", "rose", '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],
   ["botox", "rose", '<path d="m14 4 6 6M17 7l-9.5 9.5M9 12l3 3M4 20l3.5-3.5M12 6l6 6"/>'],
@@ -30,7 +35,7 @@ const TABS = [
 const ICON = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const CARD_COLORS = { botox: "rose", fillers: "lav", gallery: "gold", care: "sage" };
 
-let lang = localStorage.getItem("lang") || (navigator.languages || [navigator.language]).map(l => (l || "").slice(0, 2)).find(l => LANGS.includes(l)) || "en";
+let lang = store.get("lang") || (navigator.languages || [navigator.language]).map(l => (l || "").slice(0, 2)).find(l => LANGS.includes(l)) || "en";
 if (lang === "ru") lang = "uk";
 let tab = (location.hash || "").slice(1);
 if (!TABS.some(t => t[0] === tab)) tab = "home";
@@ -169,14 +174,14 @@ function viewGallery(t) {
   ${g.cases.map(c => slider(illustration(c.k, false), illustration(c.k, true), g, c.t, c.s, g.before + " / " + g.after)).join("")}
   <h2>${esc(g.timelineTitle)}</h2>
   <ol class="timeline">${g.timeline.map(x => `<li><b>${esc(x[0])}</b><span>${esc(x[1])}</span></li>`).join("")}</ol>
-  <h2>${esc(g.photosTitle)}</h2>
-  <div class="photos"><img src="${PHOTOS.consult}" alt="" loading="lazy"><img src="${PHOTOS.mirror}" alt="" loading="lazy"><img src="${PHOTOS.fillers}" alt="" loading="lazy"></div>
+  <div class="photoblock"><h2>${esc(g.photosTitle)}</h2>
+  <div class="photos"><img src="${PHOTOS.consult}" alt="" loading="lazy"><img src="${PHOTOS.mirror}" alt="" loading="lazy"><img src="${PHOTOS.fillers}" alt="" loading="lazy"></div></div>
   ${contact(t)}`;
 }
 
 function viewCare(t) {
   const c = t.care;
-  const st = JSON.parse(localStorage.getItem("care") || "{}");
+  const st = careState();
   const kind = st.kind || "botox";
   const date = st.date || new Date().toISOString().slice(0, 10);
   return `<p class="kicker">${esc(c.kicker)}</p><h1>${esc(c.title)}</h1><p class="lead">${esc(c.lead)}</p>
@@ -197,7 +202,7 @@ function viewCare(t) {
 function renderToday() {
   const t = T(), c = t.care, box = $("#today");
   if (!box) return;
-  const st = JSON.parse(localStorage.getItem("care") || "{}");
+  const st = careState();
   const kind = st.kind || "botox";
   const dateStr = st.date || new Date().toISOString().slice(0, 10);
   const d0 = new Date(dateStr + "T00:00:00"), now = new Date(); now.setHours(0, 0, 0, 0);
@@ -262,9 +267,9 @@ document.addEventListener("click", e => {
   if (g) { go(g.dataset.go); return; }
   const k = e.target.closest("[data-kind]");
   if (k) {
-    const st = JSON.parse(localStorage.getItem("care") || "{}");
+    const st = careState();
     st.kind = k.dataset.kind; st.date = st.date || $("#cdate").value;
-    localStorage.setItem("care", JSON.stringify(st));
+    store.set("care", JSON.stringify(st));
     document.querySelectorAll("[data-kind]").forEach(b => b.setAttribute("aria-pressed", b === k));
     renderToday();
   }
@@ -272,20 +277,33 @@ document.addEventListener("click", e => {
 document.addEventListener("input", e => {
   if (e.target.matches(".ba input[type=range]")) e.target.closest(".stage").style.setProperty("--p", e.target.value + "%");
   if (e.target.id === "cdate") {
-    const st = JSON.parse(localStorage.getItem("care") || "{}");
+    const st = careState();
     st.date = e.target.value; st.kind = st.kind || "botox";
-    localStorage.setItem("care", JSON.stringify(st));
+    store.set("care", JSON.stringify(st));
     renderToday();
   }
 });
-$("#lang").addEventListener("change", e => { lang = e.target.value; localStorage.setItem("lang", lang); render(); });
+$("#lang").addEventListener("change", e => { lang = e.target.value; store.set("lang", lang); render(); });
+
+/* Si una foto no carga (sin conexión o visor que bloquea imágenes externas), se oculta con elegancia. */
+document.addEventListener("error", e => {
+  const img = e.target;
+  if (!(img instanceof HTMLImageElement)) return;
+  const block = img.closest(".photoblock");
+  if (img.classList.contains("ph")) img.classList.add("noimg");
+  else img.remove();
+  if (block && !block.querySelector("img")) block.remove();
+}, true);
 
 /* ---------- Instalación (PWA) ---------- */
+let embedded = false;
+try { embedded = window.top !== window.self; } catch (e) { embedded = true; }
 const isStandalone = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 let deferred = null;
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); deferred = e; $("#installBtn").classList.add("show"); });
-if (!isStandalone && isIOS) $("#installBtn").classList.add("show");
+window.addEventListener("beforeinstallprompt", e => {
+  if (embedded) return; e.preventDefault(); deferred = e; $("#installBtn").classList.add("show"); });
+if (!isStandalone && !embedded && isIOS) $("#installBtn").classList.add("show");
 $("#installBtn").addEventListener("click", async () => {
   if (deferred) { deferred.prompt(); await deferred.userChoice; deferred = null; $("#installBtn").classList.remove("show"); return; }
   const t = T();
@@ -297,6 +315,6 @@ $("#installBtn").addEventListener("click", async () => {
 $("#dlgClose").addEventListener("click", () => $("#installDlg").close());
 window.addEventListener("appinstalled", () => $("#installBtn").classList.remove("show"));
 
-if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+if ("serviceWorker" in navigator && !embedded) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
 render();

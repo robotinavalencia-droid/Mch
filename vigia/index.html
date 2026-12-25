@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vigía</title>
+<meta name="claude:search" content="Vigía convierte un celular en un detector de movimiento para una habitación. Usa ultrasonido, micrófono, vibración, cámara y conexión, y avisa con mensajes, voz y alarma. Tiene un faro animado que se pone rojo cuando detecta algo. También llamada alarma casera, sensor de presencia o monitor de habitación.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#08222b);--ink:light-dark(#0c2a33,#e8f1ef);--soft:light-dark(#4a6670,#a5bfc3);--line:light-dark(#cfdcdd,#1f4450);--fill:light-dark(#e9f1f1,#0f313c);--sea:#0b5566;--red:#d92b36;--mark:light-dark(#d92b36,#ff6b70);--act:light-dark(#0b5566,#7fd3e0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0}
+h2{font-size:26px;line-height:1.1;font-weight:800;margin-bottom:14px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #ffe27a;outline-offset:2px;box-shadow:0 0 0 6px #0c2a33}
+.hero{background:var(--sea);color:#fff;position:relative;overflow:hidden;transition:background .4s}
+.hero svg{display:block;width:100%;height:auto;max-height:46vh}
+.alerta .hero{background:var(--red)}
+.top{position:absolute;inset:0 0 auto;padding:16px max(16px,calc(50vw - 560px));display:flex;justify-content:space-between;gap:12px;font-weight:800;font-size:20px;z-index:1}
+.top span{font-weight:600;font-size:15px;padding-top:3px;text-align:right}
+.say{padding:6px max(16px,calc(50vw - 560px)) 26px;display:grid;gap:16px;background:#083f4c;transition:background .4s}
+.alerta .say{background:#a81722}
+#msg{font-size:clamp(30px,7.4vw,46px);line-height:1.08;font-weight:800;text-wrap:balance;min-height:2.16em;display:flex;align-items:center;padding-top:14px}
+#sub{color:#d6e8ea;max-width:60ch}
+.go{display:flex;flex-wrap:wrap;gap:12px}
+.b{min-height:54px;padding:8px 24px;border-radius:8px;border:2px solid #fff;background:transparent;color:#fff;font-weight:800;font-size:18px}
+.b.m{background:#fff;color:#083f4c;flex:1 1 220px}
+.alerta .b.m{color:#a81722}
+.b.k{border-color:var(--act);color:var(--act);min-height:46px;font-size:16px}
+#beam{opacity:0;transform-origin:252px 58px;transition:opacity .5s}
+.vigila #beam{opacity:.9;animation:sweep 7s ease-in-out infinite}
+.alerta #beam{opacity:1;animation-duration:1.4s}
+.vigila .lamp,.alerta .lamp{fill:#ffe27a}
+@keyframes sweep{0%,100%{transform:scaleX(1)}50%{transform:scaleX(-1)}}
+@media(min-width:860px){.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.hero svg{order:2;height:100%;max-height:none;min-height:400px}.say{align-content:end;padding-top:80px;padding-right:32px}}
+@media(prefers-reduced-motion:reduce){#beam{animation:none!important}*{transition:none!important}}
+main{max-width:1152px;margin:auto;padding:34px 16px 56px;display:grid;gap:44px}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:48px 56px}.wide{grid-column:1/-1}}
+.s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;padding:14px 0;border-top:1px solid var(--line)}
+.s b{font-size:18px}
+.s small{color:var(--soft);font-size:15px;grid-column:1}
+.s .st{font-size:14px;font-weight:600;color:var(--soft);grid-column:1/-1}
+.s.hot .st{color:var(--mark)}
+.sw{appearance:none;width:58px;height:34px;border-radius:17px;background:var(--line);position:relative;margin:5px 0;grid-row:1/3;grid-column:2;cursor:pointer;transition:background .2s}
+.sw::after{content:"";position:absolute;inset:4px auto 4px 4px;width:26px;border-radius:50%;background:#fff;transition:transform .2s}
+.sw:checked{background:var(--sea)}.sw:checked::after{transform:translateX(24px)}
+.sw:disabled{opacity:.45;cursor:default}
+.bar{grid-column:1/-1;height:12px;border-radius:6px;background:var(--fill);position:relative;overflow:hidden;margin-top:8px}
+.bar i{position:absolute;inset:0;background:var(--act);transform-origin:left;transform:scaleX(0)}
+.hot .bar i{background:var(--mark)}
+.bar::after{content:"";position:absolute;inset:0 auto 0 66.6%;width:3px;background:var(--ink)}
+video{grid-column:1/-1;width:140px;border-radius:6px;margin-top:8px;display:none;background:#000}
+#log{list-style:none;padding:0;border-bottom:1px solid var(--line)}
+#log li{border-top:1px solid var(--line);padding:11px 0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px}
+#log time{font-weight:600;color:var(--soft);font-variant-numeric:tabular-nums}
+#log .f{font-weight:800;color:var(--mark)}
+.set{display:grid;align-items:start;gap:14px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-bottom:18px}
+.set label{display:grid;gap:5px;font-weight:600}
+.set input[type=text],.set select{min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:8px;background:var(--bg);font-size:16px;width:100%}
+.set .c{display:flex;align-items:center;gap:12px;min-height:44px}
+.set .c input{width:24px;height:24px;accent-color:var(--sea);flex:none}
+.note{background:var(--fill);padding:22px 20px;border-radius:8px;display:grid;gap:12px}
+.note h2{margin:0}.note p,.note li{max-width:68ch}.note ol{padding-left:22px;display:grid;gap:8px}
+pre{margin:0;overflow:auto;max-height:260px;background:var(--bg);padding:14px;border-radius:6px;font-size:13px;line-height:1.45}
+#warn{background:#ffe27a;color:#2b2300;padding:14px max(16px,calc(50vw - 560px));font-weight:600}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<p id="warn" role="status" hidden></p>
+<header class="hero">
+  <div class="top"><h1 style="font-size:inherit">Vigía</h1><span id="room"></span></div>
+  <svg viewBox="0 0 400 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+    <g fill="#fff" opacity=".55"><circle cx="40" cy="62" r="1.3"/><circle cx="92" cy="40" r="1.6"/><circle cx="150" cy="70" r="1.2"/><circle cx="318" cy="34" r="1.5"/><circle cx="366" cy="78" r="1.3"/><circle cx="198" cy="46" r="1.2"/></g>
+    <g id="beam"><path d="M252 58 L-60 8 L-60 118Z" fill="#ffe27a"/></g>
+    <path d="M0 176Q50 168 100 176T200 176T300 176T400 176V210H0Z" fill="#083f4c"/>
+    <path d="M150 188Q176 152 214 150L300 148Q344 152 372 188Z" fill="#052a34"/>
+    <g><path d="M96 0" /><path d="M302 122h44v28h-44z" fill="#f2ead9"/><path d="M296 124l28-22 28 22z" fill="#d92b36"/><path d="M328 130h11v11h-11z" fill="#ffe27a"/><path d="M309 132h11v18h-11z" fill="#0c2a33"/></g>
+    <path d="M241 72h22l8 78h-38z" fill="#fff"/>
+    <path d="M239.2 90h25.6l1.9 18h-29.4zM235.4 127h33.2l1.9 18h-37z" fill="#d92b36"/>
+    <path d="M236 68h32v5h-32z" fill="#0c2a33"/><path class="lamp" d="M243 48h18v20h-18z" fill="#7fa3ab"/><path d="M240 48l12-13 12 13z" fill="#d92b36"/>
+    <path d="M0 192Q50 184 100 192T200 192T300 192T400 192V210H0Z" fill="#083f4c"/>
+  </svg>
+  <div class="say">
+    <p id="msg" role="status" aria-live="polite">Deja este celular en una habitación</p>
+    <p id="sub">Elige los sensores, toca Empezar y sal. El audio y la imagen se analizan aquí mismo: no se graban ni se envían.</p>
+    <div class="go"><button class="b m" id="go">Empezar a vigilar</button><button class="b" id="rx" hidden>Recibir avisos aquí</button></div>
+  </div>
+</header>
+<main>
+  <section><h2>Sensores del celular</h2><div id="sensors"></div></section>
+  <section><h2>Mensajes</h2><ul id="log"></ul><p style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap"><button class="b k" id="test">Probar un aviso</button><button class="b k" id="clear">Borrar mensajes</button></p></section>
+  <section class="wide"><h2>Cómo quieres que avise</h2>
+    <div class="set">
+      <label>Habitación, por ejemplo: la cocina<input type="text" id="sala" maxlength="30" autocomplete="off"></label>
+      <label>Sensibilidad<select id="sens"><option value="0.65">Baja: solo movimientos claros</option><option value="1">Media</option><option value="1.5">Alta: detecta más, se equivoca más</option></select></label>
+      <label>Tiempo para salir<select id="salir"><option value="5">5 segundos</option><option value="15">15 segundos</option><option value="30">30 segundos</option></select></label>
+      <label>Pausa entre avisos<select id="pausa"><option value="10">10 segundos</option><option value="30">30 segundos</option><option value="120">2 minutos</option></select></label>
+      <label>Avisar si no hay movimiento en<select id="quieto"><option value="0">No avisar</option><option value="15">15 minutos</option><option value="60">1 hora</option><option value="180">3 horas</option><option value="480">8 horas</option></select></label>
+      <div><label class="c"><input type="checkbox" id="voz">Decir el mensaje en voz alta</label><label class="c"><input type="checkbox" id="alarma">Tocar un pitido</label></div>
+    </div>
+  </section>
+  <section class="note wide"><h2>El wifi como sensor</h2>
+    <p>Un celular no deja que las apps lean cómo rebota la señal del router. Una placa ESP32 sí puede: se conecta a tu wifi, nota cuando alguien se mueve entre ella y el router, y te manda el aviso al celular.</p>
+    <ol><li>Consigue una placa ESP32 y colócala a unos metros del router.</li><li>En el celular, instala la app gratuita ntfy y suscríbete al canal <b id="canal"></b>.</li><li>En una computadora, instala ESPHome y carga esta configuración con el nombre y la clave de tu wifi.</li></ol>
+    <pre id="yaml"></pre>
+    <p><button class="b k" id="copy">Copiar configuración</button></p>
+    <p>Detecta movimiento, no quién es: una mascota grande también puede activarla. Quien conozca el nombre del canal puede leer esos avisos, así que no lo compartas.</p>
+  </section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i),B=document.body.classList;
+const store={get(k,d){try{return JSON.parse(localStorage.getItem('vigia-'+k))??d}catch{return d}},set(k,v){try{localStorage.setItem('vigia-'+k,JSON.stringify(v))}catch{}}};
+const now=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>(b%36).toString(36)).join('');
+const dev=store.get('dev')||rid(8);store.set('dev',dev);
+const canal=store.get('canal')||'vigia-'+rid(16);store.set('canal',canal);
+
+/* ---------- Ajustes ---------- */
+const cfg={sala:'la sala',sens:'1',salir:'15',pausa:'30',quieto:'0',voz:true,alarma:true,...store.get('cfg',{})};
+for(const k in cfg){const e=$(k);if(!e)continue;const chk=e.type==='checkbox';chk?e.checked=cfg[k]:e.value=cfg[k];
+  e.addEventListener('input',()=>{cfg[k]=chk?e.checked:e.value;store.set('cfg',cfg);names()})}
+const sala=()=>cfg.sala.trim()||'la habitación';
+const names=()=>{$('room').textContent=sala()};names();
+
+/* ---------- Detector: aprende lo normal y avisa cuando algo se sale ---------- */
+class Det{
+  constructor(min,k,need){Object.assign(this,{min,k,need});this.reset()}
+  reset(){this.cal=[];this.base=null;this.dev=0;this.hits=0;this.long=0;this.lv=0}
+  learn(x){this.cal.push(x)}
+  ready(){const a=[...this.cal].sort((p,q)=>p-q),m=a[a.length>>1];if(m===undefined)return false;
+    this.base=m;this.dev=a.map(v=>Math.abs(v-m)).sort((p,q)=>p-q)[Math.floor(a.length*.9)];return true}
+  step(x){if(this.base===null)return false;
+    const gap=Math.max(this.min,this.k*this.dev)/ +cfg.sens,over=x>this.base+gap;
+    this.lv=Math.max(0,(x-this.base)/gap);
+    if(over){this.hits++;if(++this.long>300){this.base=x;this.long=0}}
+    else{this.hits=0;this.long=0;this.base+=.01*(x-this.base);this.dev+=.01*(Math.abs(x-this.base)-this.dev)}
+    return this.hits===this.need||(this.hits>this.need&&this.hits%10===0)}
+}
+
+/* ---------- Sensores ---------- */
+const S={
+  sonar:{n:'Ultrasonido',d:'Emite un tono muy agudo y nota cómo rebota en quien se mueve. Perros y gatos pueden oírlo.',on:false,det:new Det(5,3,3),live:1},
+  sonido:{n:'Sonido',d:'Voces, golpes, ladridos o algo que se cae.',on:true,det:new Det(12,3,1),live:1},
+  vibra:{n:'Vibración',d:'Pasos o puertas, si el celular está sobre un mueble o el piso.',on:true,det:new Det(8,3,2),live:1},
+  camara:{n:'Cámara',d:'Movimiento frente al celular y luces que se encienden o apagan.',on:false,det:new Det(1.2,4,2),live:1},
+  red:{n:'Conexión',d:'Avisa si se cae el wifi o el internet, y cuando vuelve.',on:true}
+};
+const saved=store.get('on',{});
+for(const k in S){const s=S[k];s.on=saved[k]??s.on;
+  const r=document.createElement('div');r.className='s';
+  r.innerHTML=`<b id="n-${k}">${s.n}</b><input type="checkbox" class="sw" id="on-${k}" role="switch" aria-labelledby="n-${k}"><small>${s.d}</small>${s.live?'<div class="bar"><i></i></div>':''}${k==='camara'?'<video id="vid" muted playsinline></video>':''}<div class="st"></div>`;
+  $('sensors').append(r);s.row=r;s.bar=r.querySelector('i');s.st=r.querySelector('.st');s.sw=r.querySelector('input');
+  s.sw.checked=s.on;s.sw.addEventListener('change',()=>{s.on=s.sw.checked;const o={};for(const j in S)o[j]=S[j].on;store.set('on',o);if(run)say(s,run?'El cambio se aplica al volver a empezar':'')})}
+const say=(s,t)=>{if(s.st.textContent!==t)s.st.textContent=t};
+const APP='No disponible aquí. Abre esta página en Safari o Chrome.';
+
+let ctx,mic,cam,osc,run=null,mode='off',quietUntil=0,anS,anA,fS,fA,tick,lock;
+const audio=()=>{ctx??=new (window.AudioContext||window.webkitAudioContext)();ctx.resume();return ctx};
+
+function readSonar(){
+  anS.getFloatFrequencyData(fS);const hz=ctx.sampleRate/anS.fftSize,c=Math.round(19000/hz);let pk=-200;
+  for(let i=c-2;i<=c+2;i++)pk=Math.max(pk,fS[i]);
+  const side=[],lo=Math.max(4,Math.ceil(25/hz)),hi=Math.round(250/hz);let sum=1e-20;
+  for(let i=lo;i<=hi;i++)sum+=10**(fS[c-i]/10)+10**(fS[c+i]/10);
+  for(let i=Math.round(400/hz);i<Math.round(800/hz);i++)side.push(fS[c-i],fS[c+i]);
+  side.sort((a,b)=>a-b);const far=side[side.length>>1];
+  /* resta el ruido de fondo: un golpe suena en todas las frecuencias, un cuerpo solo junto al tono */
+  const own=sum-2.5*(hi-lo+1)*2*10**(far/10);
+  return{x:Math.max(-60,10*Math.log10(Math.max(own,1e-20))-pk),snr:pk-far}}
+function readSound(){
+  anA.getFloatTimeDomainData(fA);let best=0;
+  for(let i=0;i<fA.length;i+=512){let e=0;for(let j=i;j<i+512;j++)e+=fA[j]*fA[j];best=Math.max(best,e/512)}
+  return 10*Math.log10(best+1e-10)}
+
+let acc=null,mE=0,mN=0,mSeen=0;
+const onMotion=e=>{const a=e.accelerationIncludingGravity||e.acceleration;if(!a||a.x===null)return;
+  const m=Math.hypot(a.x,a.y,a.z);mSeen=now();acc=acc===null?m:acc+.1*(m-acc);mE+=(m-acc)**2;mN++};
+const readVibra=()=>{if(!mN)return null;const r=Math.sqrt(mE/mN);mE=mN=0;return 20*Math.log10(r*1000+1)};
+
+const cv=document.createElement('canvas');cv.width=64;cv.height=48;
+const cx=cv.getContext('2d',{willReadFrequently:true});let prev=null,lum=null,lightHold=0;
+function readCam(){
+  const v=$('vid');if(v.readyState<2)return null;cx.drawImage(v,0,0,64,48);
+  const d=cx.getImageData(0,0,64,48).data,g=new Float32Array(3072);let m=0;
+  for(let i=0;i<3072;i++){g[i]=.3*d[i*4]+.59*d[i*4+1]+.11*d[i*4+2];m+=g[i]}m/=3072;
+  let x=0,light=0;
+  if(prev){const dm=m-prev.m;for(let i=0;i<3072;i++)if(Math.abs(g[i]-prev.g[i]-dm)>16)x++;x=x/30.72}
+  if(lum===null)lum=m;const j=m-lum;
+  if(Math.abs(j)>28){light=Math.sign(j);lum=m;lightHold=now()+2500}else lum+=.03*j;
+  prev={g,m};return{x:now()<lightHold?0:x,light}}
+
+/* ---------- Mensajes ---------- */
+let log=store.get('log',[]),alertT;
+const hora=t=>new Date(t).toLocaleTimeString('es',{hour:'numeric',minute:'2-digit'});
+function draw(){const u=$('log');u.replaceChildren();
+  if(!log.length){const li=document.createElement('li');li.style.display='block';li.textContent='Todavía no hay mensajes. Toca "Probar un aviso" para ver cómo suena.';u.append(li)}
+  for(const m of log.slice(0,40)){const li=document.createElement('li'),t=document.createElement('time'),p=document.createElement('span');
+    t.textContent=hora(m.t);t.dateTime=new Date(m.t).toISOString();p.textContent=m.text;if(m.f)p.className='f';li.append(t,p);u.append(li)}}
+draw();
+function speak(text,strong){
+  let ms=0;
+  if(cfg.alarma&&strong&&ctx){const t=ctx.currentTime;[880,660,880].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=f;
+    g.gain.setValueAtTime(0,t+i*.22);g.gain.linearRampToValueAtTime(.35,t+i*.22+.02);g.gain.linearRampToValueAtTime(0,t+i*.22+.2);o.connect(g).connect(ctx.destination);o.start(t+i*.22);o.stop(t+i*.22+.21)});ms=800}
+  if(cfg.voz&&'speechSynthesis'in window){const u=new SpeechSynthesisUtterance(text);u.lang='es-MX';u.onend=()=>{quietUntil=Math.min(quietUntil,now()+1200)};
+    setTimeout(()=>speechSynthesis.speak(u),ms);ms+=text.length*90+1500}
+  quietUntil=Math.max(quietUntil,now()+ms+800); /* no confundir nuestra propia voz con un ruido */
+  if(strong)navigator.vibrate?.([200,100,200])}
+function show(text,strong){$('msg').textContent=text;clearTimeout(alertT);
+  if(strong){B.add('alerta');alertT=setTimeout(()=>{B.remove('alerta');if(mode==='on')calm()},8000)}}
+function calm(){$('msg').textContent='Todo en calma en '+sala();$('sub').textContent='Vigilando. Deja la pantalla encendida y el celular enchufado: si se apaga o cambias de app, deja de vigilar.'}
+function announce(text,{f=true,send=true}={}){
+  const m={t:now(),text,f,dev,sala:sala()};log.unshift(m);log=log.slice(0,100);store.set('log',log);draw();show(text,f);speak(text,f);if(send)share(m)}
+
+/* ---------- Avisos entre celulares de la misma cuenta ---------- */
+let col=null,out=[],sending=false,off=null;
+(async()=>{if(!window.claude?.use)return;
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]),id=db&&await user?.id();
+  if(!id)return;col=db.collection('data/users/'+id+'/lists/avisos');$('rx').hidden=mode!=='off';flush()})().catch(()=>{});
+function share(m){out.push(m);out=out.slice(-50);flush()}
+async function flush(){if(!col||sending)return;sending=true;
+  while(out.length){try{await col.doc(out[0].t+'-'+dev).set(out[0]);out.shift()}catch{setTimeout(flush,15000);break}}
+  sending=false}
+async function prune(){try{const q=await col.orderBy('t','desc').limit(300).get();for(const d of q.docs.slice(100))await col.doc(d.id).delete()}catch{}}
+function receive(){
+  mode='rx';audio();awake();$('rx').hidden=true;$('go').textContent='Dejar de recibir';B.add('vigila');
+  $('msg').textContent='Esperando avisos';$('sub').textContent='Deja esta página abierta. Si el otro celular se apaga o pierde internet, aquí no llegará ningún aviso.';
+  const t0=now(),seen=new Set();
+  off=col.orderBy('t','desc').limit(40).onSnapshot(q=>{
+    for(const d of [...q.docs].reverse()){const m=d.data();if(seen.has(d.id)||m.dev===dev)continue;seen.add(d.id);
+      if(m.t<t0-5000)continue;
+      const text=String(m.text).slice(0,200),f=!!m.f;log.unshift({t:+m.t,text,f});log=log.slice(0,100);store.set('log',log);draw();show(text,f);speak(text,f)}
+  },()=>{$('sub').textContent='Se perdió la conexión con los avisos. Vuelve a tocar Recibir avisos aquí.';stop()})}
+
+/* ---------- Junta lo que detectan varios sensores en un solo mensaje ---------- */
+const what={sonar:'ultrasonido',sonido:'sonido',vibra:'vibración',camara:'cámara'};
+const alone={sonar:()=>`Hay movimiento en ${sala()}`,sonido:()=>`Ruido fuerte en ${sala()}`,vibra:()=>`Vibración en ${sala()}: pasos o una puerta`,camara:()=>`Algo se movió frente a la cámara en ${sala()}`};
+let pend=null,nextOk=0,lastMove=0,still=false;
+function trigger(k){
+  lastMove=now();if(still){still=false}
+  if(now()<nextOk&&!pend)return;
+  if(pend){pend.add(k);return}
+  pend=new Set([k]);const r=run;
+  setTimeout(()=>{const p=[...pend];pend=null;if(run!==r||!r)return;nextOk=now()+cfg.pausa*1000;
+    announce(p.length>1?`Movimiento en ${sala()}, confirmado por ${p.slice(0,-1).map(x=>what[x]).join(', ')} y ${what[p.at(-1)]}`:alone[p[0]]())},1500)}
+
+function loop(){
+  const learn=run.phase==='learn',watch=run.phase==='watch',mute=now()<quietUntil;
+  const feed=(k,x)=>{const s=S[k];if(!s.live2||x===null)return;
+    if(learn)s.det.learn(x);
+    if(watch&&mute&&k!=='camara'){s.bar.style.transform='scaleX(0)';s.row.classList.remove('hot');say(s,'En espera mientras suena el aviso');return}
+    if(watch){const hit=s.det.step(x);s.bar.style.transform=`scaleX(${Math.min(1,s.det.lv/1.5)})`;s.row.classList.toggle('hot',s.det.lv>1);
+      say(s,s.det.lv>1?'Detectando':'En calma');if(hit)trigger(k)}};
+  if(S.sonar.live2){const r=readSonar();
+    if(learn){run.snr.push(r.snr)}feed('sonar',r.x)}
+  if(S.sonido.live2)feed('sonido',readSound());
+  if(S.vibra.live2)feed('vibra',readVibra());
+  if(S.camara.live2){const r=readCam();if(r){feed('camara',r.x);
+    if(watch&&r.light){lastMove=now();announce(r.light>0?`Se encendió la luz en ${sala()}`:`Se apagó la luz en ${sala()}`,{f:false})}}}
+  if(watch&&+cfg.quieto&&!still&&now()-lastMove>cfg.quieto*60000){still=true;const n=+cfg.quieto;
+    announce(`Sin movimiento en ${sala()} desde hace ${n<60?n+' minutos':n===60?'1 hora':n/60+' horas'}`)}}
+
+async function awake(){try{lock=await navigator.wakeLock.request('screen')}catch{lock=null}}
+
+/* ---------- Conexión ---------- */
+const dura=ms=>{const s=Math.max(1,Math.round(ms/1000));return s<90?s+(s===1?' segundo':' segundos'):Math.round(s/60)+' minutos'};
+let down=0,fails=0,probeOk=false,probeT;
+const lost=()=>{if(down||!run||!S.red.on)return;down=now();say(S.red,'Sin conexión');announce('Se cayó la conexión a internet',{f:true})};
+const back=()=>{fails=0;if(!down)return;const m=dura(now()-down);down=0;say(S.red,'Conectado');if(run&&S.red.on)announce(`Volvió la conexión. Estuvo caída ${m}`,{f:false});flush()};
+addEventListener('offline',lost);addEventListener('online',back);
+async function probe(){if(!run)return;const a=new AbortController(),t=setTimeout(()=>a.abort(),7000);
+  try{const r=await fetch(location.href.split('#')[0],{method:'HEAD',cache:'no-store',signal:a.signal});if(r.ok){probeOk=true;if(navigator.onLine)back()}}
+  catch{if(probeOk&&++fails>=2)lost()}
+  clearTimeout(t);if(run)probeT=setTimeout(probe,20000)}
+
+/* ---------- Empezar y detener ---------- */
+let perm=null;const pst={};const PN={sonar:'microphone',sonido:'microphone',vibra:'motion',camara:'camera'};
+(async()=>{perm=window.claude?.use?await claude.use('permissions'):null;if(!perm?.state)return;
+  for(const n of['microphone','motion','camera'])pst[n]=await perm.state(n);
+  for(const k in PN)if(pst[PN[k]]==='unavailable'){say(S[k],APP);S[k].sw.disabled=true;S[k].no=true}
+  if(Object.values(pst).every(v=>v==='unavailable'))warn('Dentro de la app de Claude los sensores están bloqueados. Abre esta página en Safari o Chrome para vigilar. Aquí puedes recibir los avisos.')})().catch(()=>{});
+const warn=t=>{$('warn').textContent=t;$('warn').hidden=!t};
+
+async function start(){
+  const want=k=>S[k].on&&!S[k].no;
+  if(!Object.keys(S).some(want)){warn('Activa al menos un sensor.');return}
+  warn('');audio();speechSynthesis?.speak?.(new SpeechSynthesisUtterance('')); /* desbloquea voz en iPhone */
+  /* iPhone: este permiso solo se puede pedir justo al tocar el botón */
+  let mv=null;if(want('vibra'))mv=typeof DeviceMotionEvent==='undefined'?'denied':DeviceMotionEvent.requestPermission?DeviceMotionEvent.requestPermission().catch(()=>'denied'):'granted';
+  const r=run={phase:'perm',snr:[]};mode='on';$('go').textContent='Detener';$('rx').hidden=true;$('msg').textContent='Acepta los permisos';
+  for(const k in S){const s=S[k];s.live2=false;s.det?.reset();if(!s.no)say(s,s.on?'Preparando':'Apagado');s.row.classList.remove('hot');if(s.bar)s.bar.style.transform='scaleX(0)'}
+  const need=[...new Set(Object.keys(PN).filter(want).map(k=>PN[k]))].filter(n=>pst[n]&&pst[n]!=='granted'&&pst[n]!=='unavailable');
+  if(perm?.request&&need.length)try{await perm.request(need)}catch{}
+  const wa=want('sonar')||want('sonido'),wv=want('camara');
+  const A={echoCancellation:false,noiseSuppression:false,autoGainControl:false},V={facingMode:'environment',width:{ideal:320},height:{ideal:240}};
+  const gum=c=>navigator.mediaDevices?navigator.mediaDevices.getUserMedia(c):Promise.reject(new Error('no'));
+  let st=null,sa=null,sv=null;
+  if(wa&&wv)try{st=await gum({audio:A,video:V})}catch{}
+  if(st){sa=new MediaStream(st.getAudioTracks());sv=new MediaStream(st.getVideoTracks())}
+  else{if(wa)try{sa=await gum({audio:A})}catch{}if(wv)try{sv=await gum({video:V})}catch{}}
+  if(run!==r){[sa,sv].forEach(x=>x?.getTracks().forEach(t=>t.stop()));return}
+  mic=sa;cam=sv;
+  const NO='Sin permiso o no disponible. Revisa los permisos del navegador.';
+  if(sa){const src=ctx.createMediaStreamSource(sa);
+    if(want('sonido')){const lp=ctx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=6000;const lp2=ctx.createBiquadFilter();lp2.type='lowpass';lp2.frequency.value=6000;
+      anA=ctx.createAnalyser();anA.fftSize=8192;fA=new Float32Array(8192);src.connect(lp).connect(lp2).connect(anA);S.sonido.live2=true}
+    if(want('sonar')){if(ctx.sampleRate<44000)say(S.sonar,'El micrófono de este celular no llega a ultrasonido');
+      else{anS=ctx.createAnalyser();anS.fftSize=8192;anS.smoothingTimeConstant=0;fS=new Float32Array(4096);src.connect(anS);
+        osc=ctx.createOscillator();osc.frequency.value=19000;const g=ctx.createGain();g.gain.value=0;g.gain.linearRampToValueAtTime(.3,ctx.currentTime+.5);osc.connect(g).connect(ctx.destination);osc.start();S.sonar.live2=true}}
+  }else for(const k of['sonar','sonido'])if(want(k))say(S[k],NO);
+  if(sv){const v=$('vid');v.srcObject=sv;v.style.display='block';v.play().catch(()=>{});S.camara.live2=true}else if(wv)say(S.camara,NO);
+  if(want('vibra')){if(await mv==='granted'){mSeen=0;addEventListener('devicemotion',onMotion);await wait(1200);
+      if(mSeen)S.vibra.live2=true;else say(S.vibra,'Este aparato no tiene sensor de movimiento o está bloqueado')}else say(S.vibra,NO)}
+  if(run!==r)return;
+  if(S.red.on){say(S.red,navigator.onLine?'Conectado':'Sin conexión');down=navigator.onLine?0:now();probe()}
+  if(!Object.values(S).some(s=>s.live2)&&!S.red.on){stop();warn('Ningún sensor pudo empezar. Acepta los permisos o abre la página en Safari o Chrome.');return}
+  await awake();if(col)prune();
+  for(let i=+cfg.salir;i>0;i--){$('msg').textContent=`Sal de la habitación: ${i}`;$('sub').textContent='Luego necesito 6 segundos de calma para aprender qué es lo normal.';await wait(1000);if(run!==r)return}
+  r.phase='learn';$('msg').textContent='Aprendiendo lo normal';clearInterval(tick);tick=setInterval(loop,100);await wait(6000);if(run!==r)return;
+  if(S.sonar.live2){const m=r.snr.sort((a,b)=>a-b)[r.snr.length>>1]??0;if(m<18){S.sonar.live2=false;osc.stop();osc=null;say(S.sonar,'El micrófono no oye el tono. Sube el volumen del celular e intenta otra vez')}}
+  for(const k in S)if(S[k].live2&&!S[k].det.ready()){S[k].live2=false;say(S[k],'No llegaron datos de este sensor')}
+  lastMove=now();still=false;nextOk=0;pend=null;prev=null;lum=null;r.phase='watch';B.add('vigila');
+  const ok=Object.keys(S).filter(k=>S[k].live2).map(k=>what[k]);
+  announce(`Empecé a vigilar ${sala()}`,{f:false});calm();
+  if(!ok.length)$('sub').textContent='Solo estoy vigilando la conexión: ningún sensor de movimiento pudo empezar.';
+  if(!lock)warn('No pude mantener la pantalla encendida. En los ajustes del celular, pon el bloqueo automático en Nunca mientras vigila.')}
+
+function stop(){
+  const was=run?.phase==='watch';run=null;off?.();off=null;clearInterval(tick);clearTimeout(probeT);clearTimeout(alertT);
+  [mic,cam].forEach(x=>x?.getTracks().forEach(t=>t.stop()));mic=cam=null;try{osc?.stop()}catch{}osc=null;
+  removeEventListener('devicemotion',onMotion);lock?.release?.().catch(()=>{});lock=null;$('vid').style.display='none';$('vid').srcObject=null;
+  B.remove('vigila','alerta');for(const k in S){const s=S[k];s.live2=false;if(!s.no)say(s,'');s.row.classList.remove('hot');if(s.bar)s.bar.style.transform='scaleX(0)'}
+  mode='off';$('go').textContent='Empezar a vigilar';$('rx').hidden=!col;
+  if(was)announce(`Dejé de vigilar ${sala()}`,{f:false});
+  $('msg').textContent='Deja este celular en una habitación';$('sub').textContent='Elige los sensores, toca Empezar y sal. El audio y la imagen se analizan aquí mismo: no se graban ni se envían.'}
+
+let hid=0;
+document.addEventListener('visibilitychange',()=>{if(mode==='off')return;
+  if(document.hidden){hid=now();return}
+  awake();ctx?.resume();if(hid&&now()-hid>3000){
+    if(run?.phase==='watch'){lastMove=now();announce(`La vigilancia estuvo en pausa ${dura(now()-hid)}: se apagó la pantalla o se cambió de app`,{f:false});calm()}}hid=0});
+
+$('go').addEventListener('click',()=>mode==='off'?start().catch(e=>{stop();warn('No pude empezar: '+e.message)}):stop());
+$('rx').addEventListener('click',receive);
+$('test').addEventListener('click',()=>{audio();announce(`Prueba: así suena un aviso de ${sala()}`)});
+$('clear').addEventListener('click',()=>{log=[];store.set('log',log);draw()});
+
+/* ---------- Placa wifi ---------- */
+$('canal').textContent=canal;
+const yaml=()=>`esphome:
+  name: vigia-wifi
+
+esp32:
+  variant: esp32   # cambia a esp32s3, esp32c3 o esp32c6 segun tu placa
+  framework:
+    type: esp-idf
+
+logger:
+
+wifi:
+  ssid: "NOMBRE_DE_TU_WIFI"
+  password: "CLAVE_DE_TU_WIFI"
+
+http_request:
+  timeout: 10s
+
+espectre:
+
+binary_sensor:
+  - platform: espectre
+    motion:
+      name: "Movimiento"
+      filters:
+        - delayed_off: 30s
+      on_press:
+        - http_request.post:
+            url: "https://ntfy.sh/${canal}"
+            body: "El wifi detecto movimiento en casa"
+`;
+$('yaml').textContent=yaml();
+$('copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(yaml());e.target.textContent='Copiada'}catch{getSelection().selectAllChildren($('yaml'));e.target.textContent='Seleccionada: cópiala'}setTimeout(()=>e.target.textContent='Copiar configuración',2500)});
+}
+</script>
+</body>
+</html>

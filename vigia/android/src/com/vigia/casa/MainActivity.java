@@ -162,6 +162,9 @@ public class MainActivity extends Activity {
     @JavascriptInterface public String leer() { return sensores.leer(); }
     @JavascriptInterface public void decir(String t) { TextToSpeech v = voz; if (v != null && vozLista) v.speak(t, TextToSpeech.QUEUE_ADD, null, "v"); }
     @JavascriptInterface public void avisar(String t, boolean fuerte) { notificar(t, fuerte); }
+    @JavascriptInterface public void compartir(String t) {
+      runOnUiThread(() -> startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Invitar un celular")));
+    }
     @JavascriptInterface public void pantalla(boolean encendida) {
       runOnUiThread(() -> { if (encendida) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); });
     }

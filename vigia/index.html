@@ -98,17 +98,21 @@ pre{margin:0;overflow:auto;max-height:260px;background:var(--bg);padding:14px;bo
 <main>
   <section class="wide" id="sig" hidden><h2>Señales que llegan aquí</h2><div class="sig"><div><b id="g-wifi">–</b><span id="t-wifi">Tu wifi</span></div><div><b id="g-redes">–</b><span>Redes wifi cercanas</span></div><div><b id="g-ble">–</b><span>Aparatos Bluetooth</span></div><div><b id="g-cel">–</b><span id="t-cel">Antenas de celular</span></div></div><p id="g-nota" style="margin-top:14px;color:var(--soft)">Los números aparecen al empezar a vigilar.</p></section>
   <section><h2>Sensores del celular</h2><div id="sensors"></div></section>
-  <section><h2>Mensajes</h2><ul id="log"></ul><p style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap"><button class="b k" id="test">Probar un aviso</button><button class="b k" id="clear">Borrar mensajes</button></p></section>
+  <section><h2>Mensajes</h2><ul id="log"></ul><figure id="ult" hidden style="margin:16px 0 0"><img id="ult-i" alt="Última foto tomada por la cámara" style="width:100%;max-width:320px;border-radius:6px;display:block"><figcaption id="ult-t" style="color:var(--soft);font-size:15px;margin-top:6px"></figcaption></figure><p style="display:flex;gap:12px;margin-top:16px;flex-wrap:wrap"><button class="b k" id="test">Probar un aviso</button><button class="b k" id="clear">Borrar mensajes</button></p></section>
   <section class="wide"><h2>Cómo quieres que avise</h2>
     <div class="set">
       <label>Habitación, por ejemplo: la cocina<input type="text" id="sala" maxlength="30" autocomplete="off"></label>
       <label>Sensibilidad<select id="sens"><option value="0.65">Baja: solo movimientos claros</option><option value="1">Media</option><option value="1.5">Alta: detecta más, se equivoca más</option></select></label>
+      <label>Cámara que se usa<select id="cara"><option value="environment">Trasera</option><option value="user">Delantera</option></select></label>
       <label>Tiempo para salir<select id="salir"><option value="5">5 segundos</option><option value="15">15 segundos</option><option value="30">30 segundos</option></select></label>
       <label>Pausa entre avisos<select id="pausa"><option value="10">10 segundos</option><option value="30">30 segundos</option><option value="120">2 minutos</option></select></label>
       <label>Avisar si no hay movimiento en<select id="quieto"><option value="0">No avisar</option><option value="15">15 minutos</option><option value="60">1 hora</option><option value="180">3 horas</option><option value="480">8 horas</option></select></label>
-      <div><label class="c"><input type="checkbox" id="voz">Decir el mensaje en voz alta</label><label class="c"><input type="checkbox" id="alarma">Tocar un pitido</label><label class="c" id="l-ntfy" hidden><input type="checkbox" id="ntfy">Mandar avisos a otros celulares</label></div>
+      <div><label class="c"><input type="checkbox" id="voz">Decir el mensaje en voz alta</label><label class="c"><input type="checkbox" id="alarma">Tocar un pitido</label><label class="c" id="l-ntfy" hidden><input type="checkbox" id="ntfy">Mandar avisos a otros celulares</label><label class="c" id="l-foto" hidden><input type="checkbox" id="foto">Mandar foto si la cámara está encendida</label></div>
     </div>
-    <p id="x-ntfy" hidden style="max-width:68ch">En el otro celular instala la app gratuita <b>ntfy</b> y suscríbete al canal <b id="canal2"></b>. Los avisos pasan por el servidor público de ntfy.sh: quien conozca ese nombre puede leerlos.</p>
+    <div id="x-ntfy" hidden style="max-width:68ch;margin-top:20px"><h3>Conectar otros celulares</h3>
+      <p>Conecta todos los que quieras, Android o iPhone. En cada uno instala la app gratuita <b>ntfy</b> y suscríbete a este canal: <b id="canal2"></b></p>
+      <p style="display:flex;gap:12px;flex-wrap:wrap;margin:14px 0"><button class="b k" id="invitar">Invitar un celular</button><button class="b k" id="nuevo">Cambiar el canal</button></p>
+      <p>Los avisos y las fotos pasan por el servidor público de ntfy.sh, que borra las fotos a las 3 horas. Quien conozca el canal puede verlos: compártelo solo con gente de confianza. Si lo cambias, se desconectan todos.</p></div>
   </section>
   <section class="note wide"><h2>El wifi como sensor</h2>
     <p>Un celular, como mucho, deja leer la fuerza de la señal, no cómo rebota. Una placa ESP32 sí puede: se conecta a tu wifi, nota cuando alguien se mueve entre ella y el router, y te manda el aviso al celular.</p>
@@ -127,10 +131,10 @@ const store={get(k,d){try{return JSON.parse(localStorage.getItem('vigia-'+k))??d
 const now=()=>Date.now(),wait=ms=>new Promise(r=>setTimeout(r,ms));
 const rid=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>(b%36).toString(36)).join('');
 const dev=store.get('dev')||rid(8);store.set('dev',dev);
-const canal=store.get('canal')||'vigia-'+rid(16);store.set('canal',canal);
+let canal=store.get('canal')||'vigia-'+rid(16);store.set('canal',canal);
 
 /* ---------- Ajustes ---------- */
-const cfg={sala:'la sala',sens:'1',salir:'15',pausa:'30',quieto:'0',voz:true,alarma:true,ntfy:false,...store.get('cfg',{})};
+const cfg={sala:'la sala',sens:'1',salir:'15',pausa:'30',quieto:'0',voz:true,alarma:true,ntfy:false,foto:true,cara:'environment',...store.get('cfg',{})};
 for(const k in cfg){const e=$(k);if(!e)continue;const chk=e.type==='checkbox';chk?e.checked=cfg[k]:e.value=cfg[k];
   e.addEventListener('input',()=>{cfg[k]=chk?e.checked:e.value;store.set('cfg',cfg);names()})}
 const sala=()=>cfg.sala.trim()||'la habitación';
@@ -172,7 +176,7 @@ for(const k in S){const s=S[k];s.on=saved[k]??s.on;
   const r=document.createElement('div');r.className='s';
   r.innerHTML=`<b id="n-${k}">${s.n}</b><input type="checkbox" class="sw" id="on-${k}" role="switch" aria-labelledby="n-${k}"><small>${s.d}</small>${s.live?'<div class="bar"><i></i></div>':''}${k==='camara'?'<video id="vid" muted playsinline></video>':''}<div class="st"></div>`;
   $('sensors').append(r);s.row=r;s.bar=r.querySelector('i');s.st=r.querySelector('.st');s.sw=r.querySelector('input');
-  s.sw.checked=s.on;s.sw.addEventListener('change',()=>{s.on=s.sw.checked;const o={};for(const j in S)o[j]=S[j].on;store.set('on',o);if(run)say(s,run?'El cambio se aplica al volver a empezar':'')})}
+  s.sw.checked=s.on;s.sw.addEventListener('change',()=>{s.on=s.sw.checked;const o={};for(const j in S)o[j]=S[j].on;store.set('on',o);priv();if(run&&k==='camara'&&(!s.on||run.phase==='watch')){s.on?camOn():camOff();return}if(run)say(s,run?'El cambio se aplica al volver a empezar':'')})}
 const say=(s,t)=>{if(s.st.textContent!==t)s.st.textContent=t};
 const APP='No disponible aquí. Abre esta página en Safari o Chrome.';
 
@@ -245,8 +249,20 @@ function nativo(feed,watch,mute){
   const mal=!d.red?'Se cayó la conexión a internet':R.wf&&d.rssi<=-127?'Se cayó el wifi. Sigo con datos móviles':'';
   if(watch){if(!mal){R.mal=0;back()}else{R.mal||=now();if(now()-R.mal>5000)lost(mal)}}}
 /* avisos a otros celulares por ntfy */
-let nq=[],nb=false;
-async function ntfy(){if(nb)return;nb=true;while(nq.length){try{const r=await fetch('https://ntfy.sh/'+canal,{method:'POST',body:nq[0]});if(!r.ok&&r.status!==429)throw 0;nq.shift()}catch{setTimeout(ntfy,20000);break}}nb=false}
+let nq=[],nb=false,nT,ultU;
+async function ntfy(){if(nb)return;nb=true;clearTimeout(nT);
+  while(nq.length){const m=nq[0],b=await m.foto,text=m.t+(now()-m.at>60000?` (a las ${hora(m.at)})`:'');let st=0;
+    try{st=(await fetch('https://ntfy.sh/'+canal+(b?'?filename=vigia.jpg&message='+encodeURIComponent(text):''),{method:b?'PUT':'POST',body:b||text,signal:AbortSignal.timeout(30000)})).status}catch{}
+    if(st>=200&&st<300){nq.shift();continue}
+    if(st&&b){m.foto=null;continue} /* no aceptó la foto: que al menos llegue el texto */
+    if(st>=400&&st<500&&st!==429){nq.shift();continue}
+    nT=setTimeout(ntfy,st===429?60000:20000);break}
+  nb=false}
+/* foto del momento en que se detectó algo; solo vive en memoria */
+function foto(){const v=$('vid');if(!N||!cfg.foto||!S.camara.live2||v.readyState<2)return null;
+  const e=Math.min(1,1280/Math.max(v.videoWidth,v.videoHeight)),c=document.createElement('canvas');c.width=v.videoWidth*e;c.height=v.videoHeight*e;
+  c.getContext('2d').drawImage(v,0,0,c.width,c.height);const t=now();
+  return new Promise(ok=>c.toBlob(b=>{if(b){URL.revokeObjectURL(ultU);$('ult-i').src=ultU=URL.createObjectURL(b);$('ult-t').textContent='Última foto, '+hora(t);$('ult').hidden=false}ok(b)},'image/jpeg',.75))}
 
 let log=store.get('log',[]),alertT;
 const hora=t=>new Date(t).toLocaleTimeString('es',{hour:'numeric',minute:'2-digit'});
@@ -267,8 +283,8 @@ function speak(text,strong){
 function show(text,strong){$('msg').textContent=text;clearTimeout(alertT);
   if(strong){B.add('alerta');alertT=setTimeout(()=>{B.remove('alerta');if(mode==='on')calm()},8000)}}
 function calm(){$('msg').textContent='Todo en calma en '+sala();$('sub').textContent='Vigilando. Deja la pantalla encendida y el celular enchufado: si se apaga o cambias de app, deja de vigilar.'}
-function announce(text,{f=true,send=true}={}){
-  const m={t:now(),text,f,dev,sala:sala()};log.unshift(m);log=log.slice(0,100);store.set('log',log);draw();show(text,f);speak(text,f);if(N){N.avisar(text,f);if(cfg.ntfy&&run){nq.push(text);nq=nq.slice(-30);ntfy()}}else if(send)share(m)}
+function announce(text,{f=true,send=true,img=null}={}){
+  const m={t:now(),text,f,dev,sala:sala()};log.unshift(m);log=log.slice(0,100);store.set('log',log);draw();show(text,f);speak(text,f);if(N){N.avisar(text,f);if(cfg.ntfy&&run){nq.push({t:text,at:now(),foto:img});nq=nq.slice(-30);ntfy()}}else if(send)share(m)}
 
 /* ---------- Avisos entre celulares de la misma cuenta ---------- */
 let col=null,out=[],sending=false,off=null;
@@ -298,9 +314,9 @@ function trigger(k){
   lastMove=now();if(still){still=false}
   if(now()<nextOk&&!pend)return;
   if(pend){pend.add(k);return}
-  pend=new Set([k]);const r=run;
+  pend=new Set([k]);const r=run,img=foto();
   setTimeout(()=>{const p=[...pend];pend=null;if(run!==r||!r)return;nextOk=now()+cfg.pausa*1000;
-    announce(p.length>1?`Movimiento en ${sala()}, confirmado por ${p.slice(0,-1).map(x=>what[x]).join(', ')} y ${what[p.at(-1)]}`:alone[p[0]]())},1500)}
+    announce(p.length>1?`Movimiento en ${sala()}, confirmado por ${p.slice(0,-1).map(x=>what[x]).join(', ')} y ${what[p.at(-1)]}`:alone[p[0]](),{img})},1500)}
 
 let luzT=0; /* la cámara y el sensor de luz ven el mismo cambio: se dice una vez */
 function luzDijo(up){lastMove=now();if(now()-luzT<4000)return;luzT=now();announce(`Se ${up?'encendió':'apagó'} la luz en ${sala()}`,{f:false})}
@@ -343,6 +359,17 @@ let perm=null;const pst={};const PN={sonar:'microphone',sonido:'microphone',vibr
   if(Object.values(pst).every(v=>v==='unavailable'))warn('Dentro de la app de Claude los sensores están bloqueados. Abre esta página en Safari o Chrome para vigilar. Aquí puedes recibir los avisos.')})().catch(()=>{});
 const warn=t=>{$('warn').textContent=t;$('warn').hidden=!t};
 
+const camV=()=>({facingMode:cfg.cara,width:{ideal:1280},height:{ideal:720}});
+const permiso=k=>new Promise(ok=>{window.__permisos=ok;N.pedir(k)});
+function camOff(){cam?.getTracks().forEach(t=>t.stop());cam=null;const s=S.camara,v=$('vid');s.live2=false;v.srcObject=null;v.style.display='none';s.row.classList.remove('hot');s.bar.style.transform='scaleX(0)';say(s,'Apagado')}
+let camN=0;
+async function camOn(){const r=run,s=S.camara,n=++camN;say(s,'Preparando');if(N)await permiso('camara');let sv=null;
+  try{sv=await navigator.mediaDevices.getUserMedia({video:camV()})}catch{}
+  if(run!==r||!r||!s.on||n!==camN){sv?.getTracks().forEach(t=>t.stop());return}
+  if(!sv){say(s,'Sin permiso o no disponible. Revisa los permisos.');return}
+  cam=sv;s.det.reset();s.slow=50;prev=null;lum=null;const v=$('vid');v.srcObject=sv;v.style.display='block';v.play().catch(()=>{});s.live2=true}
+const priv=()=>{if(mode==='off')$('sub').textContent='Elige los sensores, toca Empezar y sal. '+(N&&cfg.ntfy&&cfg.foto&&S.camara.on?'El audio no se graba ni se envía. Con cada alerta se manda una foto a los celulares conectados.':'El audio y la imagen se analizan aquí mismo: no se graban ni se envían.')};
+
 async function start(){
   const want=k=>S[k].on&&!S[k].no;
   if(!Object.keys(S).some(want)){warn('Activa al menos un sensor.');return}
@@ -353,15 +380,16 @@ async function start(){
   for(const k in S){const s=S[k];s.live2=false;s.det?.reset();if(!s.no)say(s,s.on?'Preparando':'Apagado');s.row.classList.remove('hot');if(s.bar)s.bar.style.transform='scaleX(0)'}
   const need=[...new Set(Object.keys(PN).filter(want).map(k=>PN[k]))].filter(n=>pst[n]&&pst[n]!=='granted'&&pst[n]!=='unavailable');
   if(perm?.request&&need.length)try{await perm.request(need)}catch{}
-  if(N){resetR();await new Promise(ok=>{window.__permisos=ok;N.pedir(Object.keys(S).filter(want).join(','))});if(run!==r)return}
+  if(N){resetR();await permiso(Object.keys(S).filter(want).join(','));if(run!==r)return}
   const wa=want('sonar')||want('sonido'),wv=want('camara');
-  const A={echoCancellation:false,noiseSuppression:false,autoGainControl:false},V={facingMode:'environment',width:{ideal:320},height:{ideal:240}};
+  const A={echoCancellation:false,noiseSuppression:false,autoGainControl:false},V=camV();delete S.camara.slow;
   const gum=c=>navigator.mediaDevices?navigator.mediaDevices.getUserMedia(c):Promise.reject(new Error('no'));
   let st=null,sa=null,sv=null;
   if(wa&&wv)try{st=await gum({audio:A,video:V})}catch{}
   if(st){sa=new MediaStream(st.getAudioTracks());sv=new MediaStream(st.getVideoTracks())}
   else{if(wa)try{sa=await gum({audio:A})}catch{}if(wv)try{sv=await gum({video:V})}catch{}}
   if(run!==r){[sa,sv].forEach(x=>x?.getTracks().forEach(t=>t.stop()));return}
+  if(sv&&!S.camara.on){sv.getTracks().forEach(t=>t.stop());sv=null}
   mic=sa;cam=sv;
   const NO='Sin permiso o no disponible. Revisa los permisos del navegador.';
   if(sa){const src=ctx.createMediaStreamSource(sa);
@@ -397,11 +425,16 @@ function stop(){
   B.remove('vigila','alerta');for(const k in S){const s=S[k];s.live2=false;if(!s.no)say(s,'');s.row.classList.remove('hot');if(s.bar)s.bar.style.transform='scaleX(0)'}
   mode='off';$('go').textContent='Empezar a vigilar';$('rx').hidden=!col;
   if(was)announce(`Dejé de vigilar ${sala()}`,{f:false});
-  $('msg').textContent='Deja este celular en una habitación';$('sub').textContent='Elige los sensores, toca Empezar y sal. El audio y la imagen se analizan aquí mismo: no se graban ni se envían.'}
+  $('msg').textContent='Deja este celular en una habitación';priv()}
 
 const dim=v=>{$('dark').hidden=!v;N?.oscuro(v)};
 $('osc').addEventListener('click',()=>dim(true));$('dark').addEventListener('click',()=>dim(false));
-if(N){$('sig').hidden=$('l-ntfy').hidden=false;const f=()=>$('x-ntfy').hidden=!cfg.ntfy;$('ntfy').addEventListener('input',f);f()}
+if(N){$('sig').hidden=$('l-ntfy').hidden=$('l-foto').hidden=false;const f=()=>{$('x-ntfy').hidden=!cfg.ntfy;priv()};$('ntfy').addEventListener('input',f);$('foto').addEventListener('input',priv);f()}
+$('cara').addEventListener('change',()=>{if(run?.phase==='watch'&&S.camara.live2){camOff();camOn()}});
+$('invitar').addEventListener('click',()=>N?.compartir(`Para recibir los avisos de Vigía:\n1. Instala la app gratuita ntfy, de Play Store o App Store.\n2. Ábrela, toca + y suscríbete a este canal:\n${canal}\nNo lo compartas: quien lo tenga puede ver los avisos y las fotos.`));
+let seg;$('nuevo').addEventListener('click',()=>{const b=$('nuevo');clearTimeout(seg);const no=()=>b.textContent='Cambiar el canal';
+  if(b.textContent==='Cambiar el canal'){b.textContent='Toca otra vez para desconectar a todos';seg=setTimeout(no,5000);return}
+  canal='vigia-'+rid(16);store.set('canal',canal);verCanal();no()});
 let hid=0;
 document.addEventListener('visibilitychange',()=>{if(mode==='off')return;
   if(document.hidden){hid=now();return}
@@ -410,11 +443,11 @@ document.addEventListener('visibilitychange',()=>{if(mode==='off')return;
 
 $('go').addEventListener('click',()=>mode==='off'?start().catch(e=>{stop();warn('No pude empezar: '+e.message)}):stop());
 $('rx').addEventListener('click',receive);
-$('test').addEventListener('click',()=>{audio();announce(`Prueba: así suena un aviso de ${sala()}`)});
-$('clear').addEventListener('click',()=>{log=[];store.set('log',log);draw()});
+$('test').addEventListener('click',()=>{audio();announce(`Prueba: así suena un aviso de ${sala()}`,{img:foto()})});
+$('clear').addEventListener('click',()=>{log=[];store.set('log',log);draw();$('ult').hidden=true;$('ult-i').removeAttribute('src');URL.revokeObjectURL(ultU)});
 
 /* ---------- Placa wifi ---------- */
-$('canal').textContent=$('canal2').textContent=canal;
+const verCanal=()=>{$('canal').textContent=$('canal2').textContent=canal;$('yaml').textContent=yaml()};
 const yaml=()=>`esphome:
   name: vigia-wifi
 
@@ -445,7 +478,7 @@ binary_sensor:
             url: "https://ntfy.sh/${canal}"
             body: "El wifi detecto movimiento en casa"
 `;
-$('yaml').textContent=yaml();
+verCanal();
 $('copy').addEventListener('click',async e=>{try{await navigator.clipboard.writeText(yaml());e.target.textContent='Copiada'}catch{getSelection().selectAllChildren($('yaml'));e.target.textContent='Seleccionada: cópiala'}setTimeout(()=>e.target.textContent='Copiar configuración',2500)});
 }
 </script>

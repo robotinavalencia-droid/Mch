@@ -54,7 +54,7 @@ main{max-width:1152px;margin:auto;padding:34px 16px 56px;display:grid;gap:44px}
 .bar i{position:absolute;inset:0;background:var(--act);transform-origin:left;transform:scaleX(0)}
 .hot .bar i{background:var(--mark)}
 .bar::after{content:"";position:absolute;inset:0 auto 0 66.6%;width:3px;background:var(--ink)}
-video{grid-column:1/-1;width:140px;border-radius:6px;margin-top:8px;display:none;background:#000}
+video{grid-column:1/-1;width:100%;max-width:360px;border-radius:6px;margin-top:8px;display:none;background:#000}
 #log{list-style:none;padding:0;border-bottom:1px solid var(--line)}
 #log li{border-top:1px solid var(--line);padding:11px 0;display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px}
 #log time{font-weight:600;color:var(--soft);font-variant-numeric:tabular-nums}
@@ -174,9 +174,9 @@ const S={
 const saved=store.get('on',{});
 for(const k in S){const s=S[k];s.on=saved[k]??s.on;
   const r=document.createElement('div');r.className='s';
-  r.innerHTML=`<b id="n-${k}">${s.n}</b><input type="checkbox" class="sw" id="on-${k}" role="switch" aria-labelledby="n-${k}"><small>${s.d}</small>${s.live?'<div class="bar"><i></i></div>':''}${k==='camara'?'<video id="vid" muted playsinline></video>':''}<div class="st"></div>`;
+  r.innerHTML=`<b id="n-${k}">${s.n}</b><input type="checkbox" class="sw" id="on-${k}" role="switch" aria-labelledby="n-${k}"><small>${s.d}</small>${s.live?'<div class="bar"><i></i></div>':''}${k==='camara'?'<video id="vid" muted playsinline></video><button class="b k" id="cam-aj" hidden style="grid-column:1/-1;justify-self:start;margin-top:10px">Abrir permisos de la app</button>':''}<div class="st"></div>`;
   $('sensors').append(r);s.row=r;s.bar=r.querySelector('i');s.st=r.querySelector('.st');s.sw=r.querySelector('input');
-  s.sw.checked=s.on;s.sw.addEventListener('change',()=>{s.on=s.sw.checked;const o={};for(const j in S)o[j]=S[j].on;store.set('on',o);priv();if(run&&k==='camara'&&(!s.on||run.phase==='watch')){s.on?camOn():camOff();return}if(run)say(s,run?'El cambio se aplica al volver a empezar':'')})}
+  s.sw.checked=s.on;s.sw.addEventListener('change',()=>{s.on=s.sw.checked;const o={};for(const j in S)o[j]=S[j].on;store.set('on',o);priv();if(k==='camara'&&mode!=='rx'){s.on?camOn():camOff();return}if(run)say(s,run?'El cambio se aplica al volver a empezar':'')})}
 const say=(s,t)=>{if(s.st.textContent!==t)s.st.textContent=t};
 const APP='No disponible aquí. Abre esta página en Safari o Chrome.';
 
@@ -361,13 +361,23 @@ const warn=t=>{$('warn').textContent=t;$('warn').hidden=!t};
 
 const camV=()=>({facingMode:cfg.cara,width:{ideal:1280},height:{ideal:720}});
 const permiso=k=>new Promise(ok=>{window.__permisos=ok;N.pedir(k)});
-function camOff(){cam?.getTracks().forEach(t=>t.stop());cam=null;const s=S.camara,v=$('vid');s.live2=false;v.srcObject=null;v.style.display='none';s.row.classList.remove('hot');s.bar.style.transform='scaleX(0)';say(s,'Apagado')}
-let camN=0;
-async function camOn(){const r=run,s=S.camara,n=++camN;say(s,'Preparando');if(N)await permiso('camara');let sv=null;
-  try{sv=await navigator.mediaDevices.getUserMedia({video:camV()})}catch{}
-  if(run!==r||!r||!s.on||n!==camN){sv?.getTracks().forEach(t=>t.stop());return}
-  if(!sv){say(s,'Sin permiso o no disponible. Revisa los permisos.');return}
-  cam=sv;s.det.reset();s.slow=50;prev=null;lum=null;const v=$('vid');v.srcObject=sv;v.style.display='block';v.play().catch(()=>{});s.live2=true}
+let camN=0,camE='',camT;
+function camOff(){camN++;clearTimeout(camT);cam?.getTracks().forEach(t=>t.stop());cam=null;const s=S.camara,v=$('vid');s.live2=false;v.srcObject=null;v.style.display='none';$('cam-aj').hidden=true;s.row.classList.remove('hot');s.bar.style.transform='scaleX(0)';say(s,'Apagado')}
+/* abre la cámara elegida; si no existe, la que haya. Deja en camE el motivo si falla */
+async function abreCam(){camE='';if(!navigator.mediaDevices){camE='Este navegador no deja usar la cámara.';return null}
+  let e;for(const video of[camV(),true])try{return await navigator.mediaDevices.getUserMedia({video})}catch(x){e=x;if(x.name==='NotAllowedError')break}
+  camE={NotAllowedError:'Falta el permiso de cámara. Actívalo y vuelve a encenderla.',NotReadableError:'Otra app está usando la cámara. Ciérrala y vuelve a intentar.',AbortError:'Otra app está usando la cámara. Ciérrala y vuelve a intentar.',NotFoundError:'No encontré ninguna cámara en este aparato.'}[e.name]||'La cámara no abrió ('+e.name+').';
+  $('cam-aj').hidden=!(N&&e.name==='NotAllowedError');return null}
+function ponCam(sv){cam=sv;$('cam-aj').hidden=true;const v=$('vid'),t=sv.getVideoTracks()[0];v.srcObject=sv;v.style.display='block';v.play().catch(()=>{});
+  t.addEventListener('ended',()=>{if(cam!==sv)return;camOff();if(run)camOn();else say(S.camara,'La cámara se cortó. Apágala y enciéndela.')})}
+async function camOn(){camOff();const r=run,s=S.camara,n=camN,sigue=()=>n===camN&&run===r&&s.on;say(s,'Abriendo la cámara');
+  while(r&&!r.camOk&&sigue())await wait(100);
+  if(!sigue()||s.live2)return;
+  if(N)await permiso('camara');if(!sigue())return;
+  const sv=await abreCam();if(!sigue()){sv?.getTracks().forEach(t=>t.stop());return}
+  if(!sv){say(s,camE);if(r)camT=setTimeout(()=>{if(sigue()&&!s.live2)camOn()},20000);return}
+  ponCam(sv);if(!r){say(s,'Vista previa para apuntar. Toca Empezar a vigilar para recibir alertas.');return}
+  s.det.reset();s.slow=50;prev=null;lum=null;s.live2=true}
 const priv=()=>{if(mode==='off')$('sub').textContent='Elige los sensores, toca Empezar y sal. '+(N&&cfg.ntfy&&cfg.foto&&S.camara.on?'El audio no se graba ni se envía. Con cada alerta se manda una foto a los celulares conectados.':'El audio y la imagen se analizan aquí mismo: no se graban ni se envían.')};
 
 async function start(){
@@ -376,7 +386,7 @@ async function start(){
   warn('');audio();if(!N&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance('')); /* desbloquea voz en iPhone */
   /* iPhone: este permiso solo se puede pedir justo al tocar el botón */
   let mv=null;if(want('vibra')&&!N)mv=typeof DeviceMotionEvent==='undefined'?'denied':DeviceMotionEvent.requestPermission?DeviceMotionEvent.requestPermission().catch(()=>'denied'):'granted';
-  const r=run={phase:'perm',snr:[]};mode='on';$('go').textContent='Detener';$('rx').hidden=true;$('msg').textContent='Acepta los permisos';
+  camN++;const r=run={phase:'perm',snr:[]};mode='on';$('go').textContent='Detener';$('rx').hidden=true;$('msg').textContent='Acepta los permisos';
   for(const k in S){const s=S[k];s.live2=false;s.det?.reset();if(!s.no)say(s,s.on?'Preparando':'Apagado');s.row.classList.remove('hot');if(s.bar)s.bar.style.transform='scaleX(0)'}
   const need=[...new Set(Object.keys(PN).filter(want).map(k=>PN[k]))].filter(n=>pst[n]&&pst[n]!=='granted'&&pst[n]!=='unavailable');
   if(perm?.request&&need.length)try{await perm.request(need)}catch{}
@@ -385,10 +395,11 @@ async function start(){
   const A={echoCancellation:false,noiseSuppression:false,autoGainControl:false},V=camV();delete S.camara.slow;
   const gum=c=>navigator.mediaDevices?navigator.mediaDevices.getUserMedia(c):Promise.reject(new Error('no'));
   let st=null,sa=null,sv=null;
-  if(wa&&wv)try{st=await gum({audio:A,video:V})}catch{}
+  if(wv)sv=cam;
+  if(wa&&wv&&!sv&&!N)try{st=await gum({audio:A,video:V})}catch{}
   if(st){sa=new MediaStream(st.getAudioTracks());sv=new MediaStream(st.getVideoTracks())}
-  else{if(wa)try{sa=await gum({audio:A})}catch{}if(wv)try{sv=await gum({video:V})}catch{}}
-  if(run!==r){[sa,sv].forEach(x=>x?.getTracks().forEach(t=>t.stop()));return}
+  else{if(wa)try{sa=await gum({audio:A})}catch{}if(wv&&!sv)sv=await abreCam()}
+  if(run!==r){if(sv===cam)cam=null;[sa,sv].forEach(x=>x?.getTracks().forEach(t=>t.stop()));return}
   if(sv&&!S.camara.on){sv.getTracks().forEach(t=>t.stop());sv=null}
   mic=sa;cam=sv;
   const NO='Sin permiso o no disponible. Revisa los permisos del navegador.';
@@ -399,7 +410,8 @@ async function start(){
       else{anS=ctx.createAnalyser();anS.fftSize=8192;anS.smoothingTimeConstant=0;fS=new Float32Array(4096);src.connect(anS);
         osc=ctx.createOscillator();osc.frequency.value=19000;const g=ctx.createGain();g.gain.value=0;g.gain.linearRampToValueAtTime(.3,ctx.currentTime+.5);osc.connect(g).connect(ctx.destination);osc.start();S.sonar.live2=true}}
   }else for(const k of['sonar','sonido'])if(want(k))say(S[k],NO);
-  if(sv){const v=$('vid');v.srcObject=sv;v.style.display='block';v.play().catch(()=>{});S.camara.live2=true}else if(wv)say(S.camara,NO);
+  if(sv){ponCam(sv);S.camara.live2=true}else if(wv)say(S.camara,camE||NO);
+  r.camOk=true;
   if(N){const e=JSON.parse(N.empezar(Object.keys(S).filter(want).join(',')));
     for(const k of['wifi','redes','ble','vibra','presion','luz','iman'])if(S[k]&&want(k)){if(e[k]===true)S[k].live2=true;else say(S[k],e[k]||NO)}}
   else if(want('vibra')){if(await mv==='granted'){mSeen=0;addEventListener('devicemotion',onMotion);await wait(1200);
@@ -420,7 +432,7 @@ async function start(){
 
 function stop(){
   const was=run?.phase==='watch';run=null;off?.();off=null;clearInterval(tick);clearTimeout(probeT);clearTimeout(alertT);
-  [mic,cam].forEach(x=>x?.getTracks().forEach(t=>t.stop()));mic=cam=null;try{osc?.stop()}catch{}osc=null;
+  [mic,cam].forEach(x=>x?.getTracks().forEach(t=>t.stop()));mic=cam=null;camN++;clearTimeout(camT);$('cam-aj').hidden=true;try{osc?.stop()}catch{}osc=null;
   removeEventListener('devicemotion',onMotion);lock?.release?.().catch(()=>{});lock=null;if(N){N.parar();N.pantalla(false);$('osc').hidden=true;dim(false)}$('vid').style.display='none';$('vid').srcObject=null;
   B.remove('vigila','alerta');for(const k in S){const s=S[k];s.live2=false;if(!s.no)say(s,'');s.row.classList.remove('hot');if(s.bar)s.bar.style.transform='scaleX(0)'}
   mode='off';$('go').textContent='Empezar a vigilar';$('rx').hidden=!col;
@@ -430,14 +442,16 @@ function stop(){
 const dim=v=>{$('dark').hidden=!v;N?.oscuro(v)};
 $('osc').addEventListener('click',()=>dim(true));$('dark').addEventListener('click',()=>dim(false));
 if(N){$('sig').hidden=$('l-ntfy').hidden=$('l-foto').hidden=false;const f=()=>{$('x-ntfy').hidden=!cfg.ntfy;priv()};$('ntfy').addEventListener('input',f);$('foto').addEventListener('input',priv);f()}
-$('cara').addEventListener('change',()=>{if(run?.phase==='watch'&&S.camara.live2){camOff();camOn()}});
+$('cara').addEventListener('change',()=>{if(cam)camOn()});
+$('cam-aj').addEventListener('click',()=>N?.ajustes());
 $('invitar').addEventListener('click',()=>N?.compartir(`Para recibir los avisos de Vigía:\n1. Instala la app gratuita ntfy, de Play Store o App Store.\n2. Ábrela, toca + y suscríbete a este canal:\n${canal}\nNo lo compartas: quien lo tenga puede ver los avisos y las fotos.`));
 let seg;$('nuevo').addEventListener('click',()=>{const b=$('nuevo');clearTimeout(seg);const no=()=>b.textContent='Cambiar el canal';
   if(b.textContent==='Cambiar el canal'){b.textContent='Toca otra vez para desconectar a todos';seg=setTimeout(no,5000);return}
   canal='vigia-'+rid(16);store.set('canal',canal);verCanal();no()});
 let hid=0;
-document.addEventListener('visibilitychange',()=>{if(mode==='off')return;
+document.addEventListener('visibilitychange',()=>{if(mode==='off'){if(document.hidden&&cam){camOff();say(S.camara,'Vista previa cerrada. Apágala y enciéndela para verla otra vez.')}return}
   if(document.hidden){hid=now();return}
+  if(run?.camOk&&S.camara.on&&hid&&now()-hid>1500)camOn(); /* Android corta la cámara al salir */
   awake();ctx?.resume();if(hid&&now()-hid>3000){
     if(run?.phase==='watch'){lastMove=now();announce(`La vigilancia estuvo en pausa ${dura(now()-hid)}: se apagó la pantalla o se cambió de app`,{f:false});calm()}}hid=0});
 

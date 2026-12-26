@@ -11,12 +11,14 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -38,6 +40,7 @@ public class MainActivity extends Activity {
   Sensores sensores;
   TextToSpeech voz;
   volatile boolean vozLista;
+  static long ultimaCaida = -60_000;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -72,6 +75,15 @@ public class MainActivity extends Activity {
         if (HOST.equals(r.getUrl().getHost())) return false;
         if ("https".equals(r.getUrl().getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (RuntimeException e) { /* sin navegador */ }
         return true; // nada de fuera se carga aquí dentro, junto al puente
+      }
+      /** Si Android cierra el motor web (falla o falta memoria), avisa en vez de cerrarse en silencio. */
+      @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+        boolean vigilaba = sensores.activo, reciente = SystemClock.elapsedRealtime() - ultimaCaida < 60_000;
+        ultimaCaida = SystemClock.elapsedRealtime();
+        sensores.parar();
+        if (vigilaba) notificar("La vigilancia se detuvo por un fallo. Abre Vigía y vuelve a empezar.", true);
+        if (reciente) finish(); else recreate();
+        return true;
       }
     });
     web.setWebChromeClient(new WebChromeClient() {
